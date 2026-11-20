@@ -3,7 +3,7 @@ const { createApp } = Vue;
 createApp({
   data() {
     return {
-      token: localStorage.getItem('mb_token') || '', lf: { username: '', password: '' }, af: { host: '', username: '' },
+      token: localStorage.getItem('mb_token') || '', lf: { username: '', password: '' }, af: { host: '', username: '', note: '' },
       loginErr: '', afErr: '', bots: [], sys: null, core: { status: 'unknown', detail: '' },
       loading: true, loaded: false, polling: false, pollError: '', systemError: '', coreError: '',
       busy: { login: false, add: false, core: false }, toast: { msg: '', err: false },
@@ -121,7 +121,7 @@ createApp({
       this.afErr = ''; this.busy.add = true;
       try {
         await this.api('/api/bots', { method: 'POST', body: JSON.stringify({ ...v.value, port: 25565 }) });
-        this.af = { host: '', username: '' }; this.say('機器人已新增'); await this.poll();
+        this.af = { host: '', username: '', note: '' }; this.say('機器人已新增'); await this.poll();
       } catch (e) { this.afErr = e.message; } finally { this.busy.add = false; }
     },
     async delBot(b) {

@@ -66,14 +66,15 @@
         return { ok: Object.keys(errors).length === 0, errors, value: { url, key, id, defaultDir: dir } };
     }
 
-    // L72 — 新增機器人驗證
+    // L72 — 新增機器人驗證 (備註可選, 留空預設玩家名稱)
     function validateNewBot(f) {
         f = f || {};
         const errors = {};
-        const host = (f.host || '').trim(), username = (f.username || '').trim();
+        const host = (f.host || '').trim(), username = (f.username || '').trim(), note = (f.note || '').trim();
         if (!host) errors.host = '伺服器位址必填';
         if (!username || username.length > 16) errors.username = '玩家名須 1-16 字';
-        return { ok: Object.keys(errors).length === 0, errors, value: { host, username } };
+        if (note.length > 30) errors.note = '備註名稱最多 30 字';
+        return { ok: Object.keys(errors).length === 0, errors, value: { host, username, note } };
     }
 
     // L84 — 定時驗證：統一存分鐘，上限 10080（168h）

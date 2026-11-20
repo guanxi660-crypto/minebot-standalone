@@ -87,7 +87,7 @@ const coreModule = loadOptionalModule('core',
 
 const app = express();
 const activeBots = new Map();
-const CONFIG_FILE = path.join(__dirname, 'bots_config.json');
+const CONFIG_FILE = process.env.BOTS_CONFIG_PATH || path.join(__dirname, 'bots_config.json');
 const wsClients = new Set();
 
 // --- [ WebSocket 广播 ] ---
@@ -852,8 +852,14 @@ app.get("/api/bots", (req, res) => {
 app.post("/api/bots", apiErrorHandler(async (req, res) => {
     const host = validateHost(req.body.host);
     const username = validateString(req.body.username, '用户名', 1, 16);
+    // 备注可选, 留空默认玩家名称 (createSmartBot 内 settings.note 缺省回落 username)
+    const note = (typeof req.body.note === 'string' ? req.body.note.trim() : '').slice(0, 30);
+    // 合并默认行为开关, 避免只传 {note} 顶掉 defaultSettings (开关全 undefined)
+    const defaultSettings = { walk: false, ai: false, chat: false, mine: false, restartInterval: 0, pterodactyl: { url: '', key: '', id: '', defaultDir: '/' } };
+    const settings = note ? { ...defaultSettings, note } : null;
 
-    createSmartBot('bot_' + Math.random().toString(36).substr(2, 7), host, 25565, username);
+    createSmartBot('bot_' + Math.random().toString(36).substr(2, 7), host, 25565, username, [], settings);
+    await saveBotsConfig();
     res.json({ success: true, message: '机器人已创建' });
 }));
 
