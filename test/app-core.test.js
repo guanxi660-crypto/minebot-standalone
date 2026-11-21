@@ -54,6 +54,16 @@ test('validateNewBot: host 必填、username 1-16 字', () => {
     assert.strictEqual(A.validateNewBot({ host: '127.0.0.1', username: 'Bot1' }).ok, true);
 });
 
+test('validateNewBot: 備註可選, 留空預設玩家名稱 (note 空字串放行, >30 字擋下)', () => {
+    const r = A.validateNewBot({ host: '127.0.0.1', username: 'Bot1', note: '' });
+    assert.strictEqual(r.ok, true);
+    assert.strictEqual(r.value.note, '');
+    const withNote = A.validateNewBot({ host: '127.0.0.1', username: 'Bot1', note: '  礦機一號  ' });
+    assert.strictEqual(withNote.ok, true);
+    assert.strictEqual(withNote.value.note, '礦機一號');
+    assert.strictEqual(A.validateNewBot({ host: '127.0.0.1', username: 'Bot1', note: 'n'.repeat(31) }).ok, false);
+});
+
 test('validateTimer: min/hour 換算為分鐘，0-10080 邊界', () => {
     assert.deepStrictEqual(A.validateTimer('30', 'min'), { ok: true, value: 30 });
     assert.deepStrictEqual(A.validateTimer('2', 'hour'), { ok: true, value: 120 });

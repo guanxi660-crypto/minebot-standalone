@@ -130,6 +130,9 @@ nav a:hover { color:var(--accent); }
 .side-panel { padding:24px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius); scroll-margin-top:20px; }
 .side-panel>p { margin-top:8px; font-size:12px; }
 .side-panel form>label { margin:20px 0 7px; }
+.add-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.add-grid>div { min-width:0; }
+.add-grid label { margin:20px 0 7px; }
 .field-hint { display:block; font-size:12px; margin-top:7px; }
 .side-panel .full { margin-top:22px; }
 .system-panel { margin:28px 4px 0; }
@@ -233,7 +236,7 @@ button.file-name:hover { text-decoration:underline; }
   .bot-header { padding:20px 16px; flex-wrap:wrap; gap:16px; } .bot-title-row { gap:10px; } .bot-title-row h3 { font-size:17px; } .bot-actions { width:100%; } .bot-actions .btn { flex:1; }
   .log-section { margin:0 16px; } .log-box { padding:12px; height:200px; } .log-line { gap:10px; } .log-heading { flex-wrap:wrap; gap:5px 10px; }
   .behavior-section { padding:20px 16px; } .behavior-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 24px; } details { margin:0 16px; } .bot-footer { padding-left:16px; }
-  .field-grid { grid-template-columns:1fr; } .note-form { flex-wrap:wrap; } .note-form>label { flex-basis:100%; } .timer-form>.btn { flex:1; } .notice { flex-wrap:wrap; padding:16px; } .file-row { flex-wrap:wrap; } .file-name { flex-basis:calc(100% - 70px); } .file-row>.btn { flex:1; }
+  .field-grid { grid-template-columns:1fr; } .note-form { flex-wrap:wrap; } .note-form>label { flex-basis:100%; } .timer-form>.btn { flex:1; } .add-grid { grid-template-columns:1fr; } .add-grid label { margin-top:0; } .add-grid+.field-hint { margin-top:0; } .notice { flex-wrap:wrap; padding:16px; } .file-row { flex-wrap:wrap; } .file-name { flex-basis:calc(100% - 70px); } .file-row>.btn { flex:1; }
   #login { display:block; padding:20px 24px 48px; min-height:calc(100svh - 160px); } .login-brand { padding:24px; } .login-intro { margin:22px 0 32px; } .login-title { font-size:27px; } .login-intro>p:not(.login-title),.login-caption { display:none; } .login-card { padding:24px; } .login-footer { margin:0 24px; padding:20px 0; }
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; scroll-behavior:auto !important; } }
