@@ -64,7 +64,7 @@
   };
 
   function read(storage) {
-    const state = { locale: 'zh-Hant', theme: 'dark' };
+    const state = { locale: 'zh-Hans', theme: 'dark' };
     for (const key of Object.keys(state)) {
       try { const value = storage.getItem('mb_' + key); if (choices[key].includes(value)) state[key] = value; } catch { /* 儲存不可用時保留預設值。 */ }
     }

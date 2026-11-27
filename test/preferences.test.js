@@ -18,9 +18,9 @@ function boot(values = {}, blocked = false) {
     return { prefs: context.UI_PREFS, document, root, meta, storage, store };
 }
 
-test('preferences: 首次載入在 Vue 啟動前套用繁中與暗色', () => {
+test('preferences: 首次載入在 Vue 啟動前套用簡中與暗色', () => {
     const { root, meta } = boot();
-    assert.equal(root.lang, 'zh-Hant');
+    assert.equal(root.lang, 'zh-Hans');
     assert.equal(root.dataset.theme, 'dark');
     assert.equal(meta.content, '#111113');
 });
@@ -34,7 +34,7 @@ test('preferences: 重新載入恢復簡中與亮色並同步瀏覽器色彩', (
 
 test('preferences: 無效或不可存取的偏好安全退回預設值', () => {
     for (const result of [boot({ mb_locale: 'invalid', mb_theme: 'auto' }), boot({}, true)]) {
-        assert.equal(result.root.lang, 'zh-Hant');
+        assert.equal(result.root.lang, 'zh-Hans');
         assert.equal(result.root.dataset.theme, 'dark');
     }
 });
