@@ -78,7 +78,7 @@
   function apply(state, document) {
     document.documentElement.lang = state.locale;
     document.documentElement.dataset.theme = state.theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.theme === 'light' ? '#e9edf1' : '#0c0e11');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.theme === 'light' ? '#e9edf1' : '#0b0d11');
   }
   function translate(locale, text, params = {}) {
     const source = String(text ?? '');
