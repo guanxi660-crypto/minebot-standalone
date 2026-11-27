@@ -22,14 +22,14 @@ test('preferences: 首次載入在 Vue 啟動前套用簡中與暗色', () => {
     const { root, meta } = boot();
     assert.equal(root.lang, 'zh-Hans');
     assert.equal(root.dataset.theme, 'dark');
-    assert.equal(meta.content, '#111113');
+    assert.equal(meta.content, '#0b0d11');
 });
 
 test('preferences: 重新載入恢復簡中與亮色並同步瀏覽器色彩', () => {
     const { root, meta } = boot({ mb_locale: 'zh-Hans', mb_theme: 'light' });
     assert.equal(root.lang, 'zh-Hans');
     assert.equal(root.dataset.theme, 'light');
-    assert.equal(meta.content, '#f5f6f7');
+    assert.equal(meta.content, '#e9edf1');
 });
 
 test('preferences: 無效或不可存取的偏好安全退回預設值', () => {

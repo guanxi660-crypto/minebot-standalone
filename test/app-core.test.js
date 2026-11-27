@@ -87,8 +87,15 @@ test('fmtMem: percent 字串轉數字 + 條色階 + cpu 透傳', () => {
 test('console.css: 保留預設暗色，亮色使用獨立主題變數', () => {
     const h = require('fs').readFileSync(require('path').join(__dirname, '../public/console.css'), 'utf8');
     assert.ok(h.includes('color-scheme:dark'), '應宣告 color-scheme:dark');
-    assert.ok(h.includes('--bg:#111113'), '暗底變數');
-    assert.ok(h.includes('--ink:#e4e4e7'), '亮字變數');
+    assert.ok(h.includes('--bg:#0b0d11'), '暗底變數');
+    assert.ok(h.includes('--ink:#e9edf0'), '亮字變數');
     assert.match(h, /:root\[data-theme="light"\]\s*\{[^}]*color-scheme:light/s, '亮色需明確選取才能啟用');
-    assert.match(h, /:root\[data-theme="light"\]\s*\{[^}]*--bg:#f5f6f7/s, '亮色背景獨立');
+    assert.match(h, /:root\[data-theme="light"\]\s*\{[^}]*--bg:#e9edf1/s, '亮色背景獨立');
+});
+
+test('console.css: 液態玻璃面板帶模糊折射、鏡面邊與不透明退回', () => {
+    const h = require('fs').readFileSync(require('path').join(__dirname, '../public/console.css'), 'utf8');
+    assert.match(h, /backdrop-filter:var\(--glass-blur\)/, '面板需套用玻璃模糊');
+    assert.match(h, /\.bot-card::after[^{]*\{[^}]*mask-composite:exclude/s, '玻璃邊緣用遮罩描邊');
+    assert.match(h, /@supports not \(\(backdrop-filter/, '不支援時需退回不透明表面');
 });
