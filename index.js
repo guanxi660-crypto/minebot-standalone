@@ -88,6 +88,8 @@ const coreModule = loadOptionalModule('core',
 const app = express();
 const activeBots = new Map();
 const CONFIG_FILE = process.env.BOTS_CONFIG_PATH || path.join(__dirname, 'bots_config.json');
+// 重启时是否恢复上次的行为开关 (默认恢复; 置 0 则全部关闭, 防开机自动挖矿)
+const RESTORE_BEHAVIOR = process.env.RESTORE_BEHAVIOR !== '0';
 const wsClients = new Set();
 
 // --- [ WebSocket 广播 ] ---
@@ -1278,9 +1280,9 @@ const server = app.listen(PORT, '0.0.0.0', () => {
             const saved = JSON.parse(fsSync.readFileSync(CONFIG_FILE));
             saved.forEach(b => {
                 const settings = b.settings || {};
-                // 行为开关不跨进程恢复: 自主行走/自动聊天/自动挖矿启动后一律关闭, 防止开机自动挖矿
-                // (paused 与 note、重启排程等仍保留)
-                settings.walk = false; settings.chat = false; settings.mine = false;
+                // 行为开关跨重启恢复: 保留上次的 walk/chat/mine/ai, 暂停中的机器人保持暂停
+                // 若只想挂机不想开机自动挖矿, 设 RESTORE_BEHAVIOR=0 即回到全部强制关闭
+                if (!RESTORE_BEHAVIOR) { settings.walk = false; settings.chat = false; settings.mine = false; }
                 createSmartBot('bot_'+Math.random().toString(36).substr(2,5), b.host, b.port, b.username, b.logs || [], settings);
             });
         } catch (e) {}
