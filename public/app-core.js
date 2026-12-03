@@ -86,7 +86,7 @@
         return { ok: true, value: min };
     }
 
-    // L102 — 記憶體視圖（含 CPU 占用透傳）
+    // L102 — 記憶體/磁碟視圖（含 CPU 占用透傳; disk 由後端 /api/system/status 提供, 探測失敗為 null）
     function fmtMem(m) {
         m = m || {};
         const p = Math.round(parseFloat(m.percent) || 0);
@@ -94,7 +94,13 @@
         const usedGb = (parseFloat(m.used) / 1024).toFixed(1);
         const totalGb = (parseFloat(m.total) / 1024).toFixed(1);
         const cpuNum = (parseFloat(m.cpu) || 0).toFixed(1);
-        return { percentNum: p, barCls, usedGb, totalGb, cpuNum };
+        const d = m.disk || null;
+        const diskPercentNum = d && Number.isFinite(parseFloat(d.percent)) ? Math.round(parseFloat(d.percent)) : null;
+        const diskBarCls = diskPercentNum === null ? 'bg-emerald-500' : diskPercentNum < 70 ? 'bg-emerald-500' : diskPercentNum < 90 ? 'bg-amber-500' : 'bg-red-500';
+        const diskUsedGb = d ? (parseFloat(d.usedGb) || 0).toFixed(1) : '';
+        const diskTotalGb = d ? (parseFloat(d.totalGb) || 0).toFixed(1) : '';
+        const diskMount = d && d.mount ? String(d.mount) : '';
+        return { percentNum: p, barCls, usedGb, totalGb, cpuNum, diskPercentNum, diskBarCls, diskUsedGb, diskTotalGb, diskMount };
     }
 
     return { esc, vmBot, logLine, validatePto, validateNewBot, validateTimer, fmtMem };

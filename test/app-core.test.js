@@ -84,6 +84,21 @@ test('fmtMem: percent 字串轉數字 + 條色階 + cpu 透傳', () => {
     assert.strictEqual(A.fmtMem({ used: '1024', total: '4096', percent: '25' }).cpuNum, '0.0'); // 舊後端無 cpu 欄位
 });
 
+test('fmtMem: disk 透傳（缺省為 null + 色階 + 掛載點）', () => {
+    const withDisk = A.fmtMem({ percent: '10', disk: { percent: '42.6', usedGb: '8.0', totalGb: '20.0', mount: '/' } });
+    assert.strictEqual(withDisk.diskPercentNum, 43);
+    assert.strictEqual(withDisk.diskBarCls, 'bg-emerald-500');
+    assert.strictEqual(withDisk.diskUsedGb, '8.0');
+    assert.strictEqual(withDisk.diskTotalGb, '20.0');
+    assert.strictEqual(withDisk.diskMount, '/');
+    assert.strictEqual(A.fmtMem({ disk: { percent: '80' } }).diskBarCls, 'bg-amber-500');
+    assert.strictEqual(A.fmtMem({ disk: { percent: '95' } }).diskBarCls, 'bg-red-500');
+    const noDisk = A.fmtMem({ percent: '10' }); // 舊後端無 disk 欄位
+    assert.strictEqual(noDisk.diskPercentNum, null);
+    assert.strictEqual(noDisk.diskUsedGb, '');
+    assert.strictEqual(noDisk.diskMount, '');
+});
+
 test('console.css: 保留預設暗色，亮色使用獨立主題變數', () => {
     const h = require('fs').readFileSync(require('path').join(__dirname, '../public/console.css'), 'utf8');
     assert.ok(h.includes('color-scheme:dark'), '應宣告 color-scheme:dark');

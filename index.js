@@ -330,8 +330,68 @@ function getMemoryStatus() {
         heapUsed,
         heapTotal,
         heapPercent,
-        external: (usage.external / 1024 / 1024).toFixed(1)
+        external: (usage.external / 1024 / 1024).toFixed(1),
+        disk: getDiskStatus()
     };
+}
+
+// --- [ 磁盘状态 ] ---
+// 与 df 口径一致: used = blocks - bfree, avail = bavail, 百分比 = used / (used + avail)。
+// 优先探测数据目录所在文件系统( __dirname ), 可用 DISK_PATH 覆盖; 探测失败返回 null, 前端显示「尚未取得」。
+let cachedDiskTarget = null;
+
+function getDiskTarget() {
+    if (cachedDiskTarget) return cachedDiskTarget;
+    const candidates = [process.env.DISK_PATH, __dirname, process.cwd(), '/'];
+    cachedDiskTarget = candidates.find((p) => {
+        if (!p) return false;
+        try { return fsSync.statSync(p).isDirectory(); } catch { return false; }
+    }) || '/';
+    return cachedDiskTarget;
+}
+
+function buildDiskPayload(mount, totalBytes, usedBytes, percent) {
+    const gb = 1024 * 1024 * 1024;
+    const safePercent = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0;
+    return {
+        mount,
+        total: Math.round(totalBytes / 1024 / 1024),
+        used: Math.round(usedBytes / 1024 / 1024),
+        totalGb: (totalBytes / gb).toFixed(1),
+        usedGb: (usedBytes / gb).toFixed(1),
+        percent: safePercent.toFixed(1)
+    };
+}
+
+function getDiskStatus() {
+    const target = getDiskTarget();
+    try {
+        if (typeof fsSync.statfsSync === 'function') {
+            const st = fsSync.statfsSync(target);
+            const bsize = Number(st.bsize);
+            const blocks = Number(st.blocks);
+            const bfree = Number(st.bfree);
+            const bavail = Number(st.bavail);
+            if (bsize > 0 && blocks > 0) {
+                const used = Math.max(0, (blocks - bfree) * bsize);
+                const avail = Math.max(0, bavail * bsize);
+                const percent = used + avail > 0 ? (used / (used + avail)) * 100 : 0;
+                return buildDiskPayload(target, blocks * bsize, used, percent);
+            }
+        }
+        // 旧 Node ( <18.15 ) 或无 statfs 的平台: 退回 df -Pk
+        const out = require('child_process').execFileSync('df', ['-Pk', target], { encoding: 'utf8', timeout: 3000 });
+        const cols = (out.trim().split(/\r?\n/)[1] || '').trim().split(/\s+/);
+        if (cols.length >= 4) {
+            const totalBytes = (parseInt(cols[1], 10) || 0) * 1024;
+            const usedBytes = (parseInt(cols[2], 10) || 0) * 1024;
+            if (totalBytes > 0) return buildDiskPayload(target, totalBytes, usedBytes, parseFloat(cols[4]));
+        }
+    } catch (err) {
+        // 磁盘探测属附加信息, 失败不得影响 /api/system/status 主流程
+        return null;
+    }
+    return null;
 }
 
 // 初始化内存限制
