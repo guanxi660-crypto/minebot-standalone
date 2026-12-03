@@ -99,6 +99,18 @@ test('fmtMem: disk 透傳（缺省為 null + 色階 + 掛載點）', () => {
     assert.strictEqual(noDisk.diskMount, '');
 });
 
+test('fmtMem: CPU 百分比 + 1G/2G 已用/總量', () => {
+    const v = A.fmtMem({ cpu: '0.5', used: '1024', total: '2048', disk: { used: '2048', total: '10240' } });
+    assert.strictEqual(v.cpuText, '0.5%');
+    assert.strictEqual(v.memText, '1G/2G');
+    assert.strictEqual(v.diskText, '2G/10G');
+    // 位元組欄位優先於 MB 欄位（避免二次四捨五入）
+    const b = A.fmtMem({ usedBytes: 429496730, totalBytes: 17179869184, disk: { usedBytes: 833223655, totalBytes: 53687091200 } });
+    assert.strictEqual(b.memText, '0.4G/16G');
+    assert.strictEqual(b.diskText, '0.8G/50G');
+    assert.strictEqual(A.fmtMem({}).diskText, ''); // 舊後端無 disk → 前端顯示尚未取得
+});
+
 test('console.css: 保留預設暗色，亮色使用獨立主題變數', () => {
     const h = require('fs').readFileSync(require('path').join(__dirname, '../public/console.css'), 'utf8');
     assert.ok(h.includes('color-scheme:dark'), '應宣告 color-scheme:dark');

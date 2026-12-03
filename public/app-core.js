@@ -94,13 +94,25 @@
         const usedGb = (parseFloat(m.used) / 1024).toFixed(1);
         const totalGb = (parseFloat(m.total) / 1024).toFixed(1);
         const cpuNum = (parseFloat(m.cpu) || 0).toFixed(1);
+        // 1G/2G 風格: >=10G 取整, 否則保留一位小數 ( 0.4G )
+        const fmtG = (bytes, mb) => {
+            let v = Number(bytes);
+            if (!Number.isFinite(v) || v <= 0) v = Number(mb) * 1024 * 1024;
+            if (!Number.isFinite(v) || v <= 0) return '0G';
+            const gb = v / 1024 / 1024 / 1024;
+            return (gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10) + 'G';
+        };
+        const cpuText = (parseFloat(m.cpu) || 0).toFixed(1) + '%';
+        const memText = fmtG(m.usedBytes, m.used) + '/' + fmtG(m.totalBytes, m.total);
         const d = m.disk || null;
+        const diskText = d ? fmtG(d.usedBytes, d.used) + '/' + fmtG(d.totalBytes, d.total) : '';
         const diskPercentNum = d && Number.isFinite(parseFloat(d.percent)) ? Math.round(parseFloat(d.percent)) : null;
         const diskBarCls = diskPercentNum === null ? 'bg-emerald-500' : diskPercentNum < 70 ? 'bg-emerald-500' : diskPercentNum < 90 ? 'bg-amber-500' : 'bg-red-500';
         const diskUsedGb = d ? (parseFloat(d.usedGb) || 0).toFixed(1) : '';
         const diskTotalGb = d ? (parseFloat(d.totalGb) || 0).toFixed(1) : '';
         const diskMount = d && d.mount ? String(d.mount) : '';
-        return { percentNum: p, barCls, usedGb, totalGb, cpuNum, diskPercentNum, diskBarCls, diskUsedGb, diskTotalGb, diskMount };
+        return { percentNum: p, barCls, usedGb, totalGb, cpuNum, cpuText, memText, diskText,
+                 diskPercentNum, diskBarCls, diskUsedGb, diskTotalGb, diskMount };
     }
 
     return { esc, vmBot, logLine, validatePto, validateNewBot, validateTimer, fmtMem };

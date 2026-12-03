@@ -305,7 +305,7 @@ function getCpuPercent() {
             const cpuMs = ((now.user - lastCpuSample.u) + (now.system - lastCpuSample.s)) / 1000;
             const cores = os.cpus().length || 1;
             lastCpuSample = { u: now.user, s: now.system, t };
-            return Math.min(999, cpuMs / (elapsedMs * cores) * 100).toFixed(1);
+            return Math.min(999, cpuMs / (elapsedMs * cores) * 100).toFixed(2);
         }
         return null;
     }
@@ -326,7 +326,10 @@ function getMemoryStatus() {
         used: (used / 1024 / 1024).toFixed(1),
         total: (total / 1024 / 1024).toFixed(0),
         percent,
-        cpu: getCpuPercent() || '0.0',
+        cpu: getCpuPercent() || '0.00',
+        cpuMax: String((os.cpus().length || 1) * 100),
+        usedBytes: used,
+        totalBytes: total,
         heapUsed,
         heapTotal,
         heapPercent,
@@ -359,6 +362,8 @@ function buildDiskPayload(mount, totalBytes, usedBytes, percent) {
         used: Math.round(usedBytes / 1024 / 1024),
         totalGb: (totalBytes / gb).toFixed(1),
         usedGb: (usedBytes / gb).toFixed(1),
+        totalBytes: Math.round(totalBytes),
+        usedBytes: Math.round(usedBytes),
         percent: safePercent.toFixed(1)
     };
 }
