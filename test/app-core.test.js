@@ -75,6 +75,15 @@ test('validateTimer: min/hour 換算為分鐘，0-10080 邊界', () => {
     assert.strictEqual(A.validateTimer('167', 'hour').ok, true);
 });
 
+test('timerDraft: 由已存排程還原表單，不再固定 30 分鐘', () => {
+    // 之前重新整理/重連後表單永遠顯示 30 分鐘, 被當成「恢復預設」
+    assert.deepStrictEqual(A.timerDraft(45), { value: 45, unit: 'min' });
+    assert.deepStrictEqual(A.timerDraft(120), { value: 2, unit: 'hour' });
+    assert.deepStrictEqual(A.timerDraft(10080), { value: 168, unit: 'hour' });
+    assert.deepStrictEqual(A.timerDraft(0), { value: 30, unit: 'min' });   // 未設定才回預設
+    assert.deepStrictEqual(A.timerDraft(null), { value: 30, unit: 'min' });
+});
+
 test('fmtMem: percent 字串轉數字 + 條色階 + cpu 透傳', () => {
     assert.strictEqual(A.fmtMem({ used: '1024', total: '4096', percent: '25' }).percentNum, 25);
     assert.strictEqual(A.fmtMem({ percent: '65' }).barCls, 'bg-emerald-500');
@@ -82,6 +91,33 @@ test('fmtMem: percent 字串轉數字 + 條色階 + cpu 透傳', () => {
     assert.strictEqual(A.fmtMem({ percent: '95' }).barCls, 'bg-red-500');
     assert.strictEqual(A.fmtMem({ used: '1024', total: '4096', percent: '25', cpu: '3.2' }).cpuNum, '3.2');
     assert.strictEqual(A.fmtMem({ used: '1024', total: '4096', percent: '25' }).cpuNum, '0.0'); // 舊後端無 cpu 欄位
+});
+
+test('fmtMem: disk 透傳（缺省為 null + 色階 + 掛載點）', () => {
+    const withDisk = A.fmtMem({ percent: '10', disk: { percent: '42.6', usedGb: '8.0', totalGb: '20.0', mount: '/' } });
+    assert.strictEqual(withDisk.diskPercentNum, 43);
+    assert.strictEqual(withDisk.diskBarCls, 'bg-emerald-500');
+    assert.strictEqual(withDisk.diskUsedGb, '8.0');
+    assert.strictEqual(withDisk.diskTotalGb, '20.0');
+    assert.strictEqual(withDisk.diskMount, '/');
+    assert.strictEqual(A.fmtMem({ disk: { percent: '80' } }).diskBarCls, 'bg-amber-500');
+    assert.strictEqual(A.fmtMem({ disk: { percent: '95' } }).diskBarCls, 'bg-red-500');
+    const noDisk = A.fmtMem({ percent: '10' }); // 舊後端無 disk 欄位
+    assert.strictEqual(noDisk.diskPercentNum, null);
+    assert.strictEqual(noDisk.diskUsedGb, '');
+    assert.strictEqual(noDisk.diskMount, '');
+});
+
+test('fmtMem: CPU 百分比 + 1G/2G 已用/總量', () => {
+    const v = A.fmtMem({ cpu: '0.5', used: '1024', total: '2048', disk: { used: '2048', total: '10240' } });
+    assert.strictEqual(v.cpuText, '0.5%');
+    assert.strictEqual(v.memText, '1G/2G');
+    assert.strictEqual(v.diskText, '2G/10G');
+    // 位元組欄位優先於 MB 欄位（避免二次四捨五入）
+    const b = A.fmtMem({ usedBytes: 429496730, totalBytes: 17179869184, disk: { usedBytes: 833223655, totalBytes: 53687091200 } });
+    assert.strictEqual(b.memText, '0.4G/16G');
+    assert.strictEqual(b.diskText, '0.8G/50G');
+    assert.strictEqual(A.fmtMem({}).diskText, ''); // 舊後端無 disk → 前端顯示尚未取得
 });
 
 test('console.css: 保留預設暗色，亮色使用獨立主題變數', () => {

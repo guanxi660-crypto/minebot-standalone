@@ -86,7 +86,15 @@
         return { ok: true, value: min };
     }
 
-    // L102 — 記憶體視圖（含 CPU 占用透傳）
+    // L100 — 由已儲存的排程分鐘數還原表單草稿（整小時用小時單位，否則用分鐘）
+    // 之前表單固定顯示 30 分鐘，重新整理或重連後看起來像「恢復預設」
+    function timerDraft(minutes) {
+        const m = Number(minutes);
+        if (!Number.isFinite(m) || m <= 0) return { value: 30, unit: 'min' };
+        return m % 60 === 0 ? { value: m / 60, unit: 'hour' } : { value: m, unit: 'min' };
+    }
+
+    // L102 — 記憶體/磁碟視圖（含 CPU 占用透傳; disk 由後端 /api/system/status 提供, 探測失敗為 null）
     function fmtMem(m) {
         m = m || {};
         const p = Math.round(parseFloat(m.percent) || 0);
@@ -94,8 +102,26 @@
         const usedGb = (parseFloat(m.used) / 1024).toFixed(1);
         const totalGb = (parseFloat(m.total) / 1024).toFixed(1);
         const cpuNum = (parseFloat(m.cpu) || 0).toFixed(1);
-        return { percentNum: p, barCls, usedGb, totalGb, cpuNum };
+        // 1G/2G 風格: >=10G 取整, 否則保留一位小數 ( 0.4G )
+        const fmtG = (bytes, mb) => {
+            let v = Number(bytes);
+            if (!Number.isFinite(v) || v <= 0) v = Number(mb) * 1024 * 1024;
+            if (!Number.isFinite(v) || v <= 0) return '0G';
+            const gb = v / 1024 / 1024 / 1024;
+            return (gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10) + 'G';
+        };
+        const cpuText = (parseFloat(m.cpu) || 0).toFixed(1) + '%';
+        const memText = fmtG(m.usedBytes, m.used) + '/' + fmtG(m.totalBytes, m.total);
+        const d = m.disk || null;
+        const diskText = d ? fmtG(d.usedBytes, d.used) + '/' + fmtG(d.totalBytes, d.total) : '';
+        const diskPercentNum = d && Number.isFinite(parseFloat(d.percent)) ? Math.round(parseFloat(d.percent)) : null;
+        const diskBarCls = diskPercentNum === null ? 'bg-emerald-500' : diskPercentNum < 70 ? 'bg-emerald-500' : diskPercentNum < 90 ? 'bg-amber-500' : 'bg-red-500';
+        const diskUsedGb = d ? (parseFloat(d.usedGb) || 0).toFixed(1) : '';
+        const diskTotalGb = d ? (parseFloat(d.totalGb) || 0).toFixed(1) : '';
+        const diskMount = d && d.mount ? String(d.mount) : '';
+        return { percentNum: p, barCls, usedGb, totalGb, cpuNum, cpuText, memText, diskText,
+                 diskPercentNum, diskBarCls, diskUsedGb, diskTotalGb, diskMount };
     }
 
-    return { esc, vmBot, logLine, validatePto, validateNewBot, validateTimer, fmtMem };
+    return { esc, vmBot, logLine, validatePto, validateNewBot, validateTimer, timerDraft, fmtMem };
 });
