@@ -75,6 +75,15 @@ test('validateTimer: min/hour 換算為分鐘，0-10080 邊界', () => {
     assert.strictEqual(A.validateTimer('167', 'hour').ok, true);
 });
 
+test('timerDraft: 由已存排程還原表單，不再固定 30 分鐘', () => {
+    // 之前重新整理/重連後表單永遠顯示 30 分鐘, 被當成「恢復預設」
+    assert.deepStrictEqual(A.timerDraft(45), { value: 45, unit: 'min' });
+    assert.deepStrictEqual(A.timerDraft(120), { value: 2, unit: 'hour' });
+    assert.deepStrictEqual(A.timerDraft(10080), { value: 168, unit: 'hour' });
+    assert.deepStrictEqual(A.timerDraft(0), { value: 30, unit: 'min' });   // 未設定才回預設
+    assert.deepStrictEqual(A.timerDraft(null), { value: 30, unit: 'min' });
+});
+
 test('fmtMem: percent 字串轉數字 + 條色階 + cpu 透傳', () => {
     assert.strictEqual(A.fmtMem({ used: '1024', total: '4096', percent: '25' }).percentNum, 25);
     assert.strictEqual(A.fmtMem({ percent: '65' }).barCls, 'bg-emerald-500');

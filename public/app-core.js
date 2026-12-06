@@ -86,6 +86,14 @@
         return { ok: true, value: min };
     }
 
+    // L100 — 由已儲存的排程分鐘數還原表單草稿（整小時用小時單位，否則用分鐘）
+    // 之前表單固定顯示 30 分鐘，重新整理或重連後看起來像「恢復預設」
+    function timerDraft(minutes) {
+        const m = Number(minutes);
+        if (!Number.isFinite(m) || m <= 0) return { value: 30, unit: 'min' };
+        return m % 60 === 0 ? { value: m / 60, unit: 'hour' } : { value: m, unit: 'min' };
+    }
+
     // L102 — 記憶體/磁碟視圖（含 CPU 占用透傳; disk 由後端 /api/system/status 提供, 探測失敗為 null）
     function fmtMem(m) {
         m = m || {};
@@ -115,5 +123,5 @@
                  diskPercentNum, diskBarCls, diskUsedGb, diskTotalGb, diskMount };
     }
 
-    return { esc, vmBot, logLine, validatePto, validateNewBot, validateTimer, fmtMem };
+    return { esc, vmBot, logLine, validatePto, validateNewBot, validateTimer, timerDraft, fmtMem };
 });

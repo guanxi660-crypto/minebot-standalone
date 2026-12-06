@@ -82,7 +82,8 @@ createApp({
           const current = old.get(b.id);
           if (current) return Object.assign(current, b, { settings: b.settings || {} });
           const settings = b.settings || {};
-          return { ...b, settings, _p: { ...(settings.pterodactyl || {}) }, _tv: 30, _tu: 'min', _note: settings.note || '', _pErr: '', _files: null, _fdir: '', _filesError: '', _filesLoading: false };
+          const td = APP.timerDraft(settings.restartInterval);
+          return { ...b, settings, _p: { ...(settings.pterodactyl || {}) }, _tv: td.value, _tu: td.unit, _note: settings.note || '', _pErr: '', _files: null, _fdir: '', _filesError: '', _filesLoading: false };
         });
         this.loaded = true; this.pollError = '';
         try {

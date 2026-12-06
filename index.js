@@ -741,7 +741,10 @@ async function createSmartBot(id, host, port, username, existingLogs = [], setti
 
     const defaultSettings = { walk: false, ai: false, chat: false, mine: false, restartInterval: 0, pterodactyl: { url: '', key: '', id: '', defaultDir: '/' } };
     const note = (settings && settings.note) || username;
-    const botMeta = { id, username, targetHost: finalHost, targetPort: finalPort, note, status: "连接中", logs: Array.isArray(existingLogs) ? existingLogs.slice(0, LOG_LIMIT) : [], settings: settings || defaultSettings, instance: null, afkTimer: null, oreTimer: null, oreTarget: null, oreTargetAt: 0, isRepairing: false, isReconnecting: false, lastRestartTick: Date.now(), isMoving: false, playerCount: 0, lastChatTick: 0, paused: !!(settings && settings.paused) };
+    // 重连/重建沿用上一次的排程起点, 否则每次断线重连都从零开始计时, 游戏一重启定时就永远不到点
+    const prevMeta = activeBots.get(id);
+    const lastRestartTick = prevMeta && prevMeta.lastRestartTick ? prevMeta.lastRestartTick : Date.now();
+    const botMeta = { id, username, targetHost: finalHost, targetPort: finalPort, note, status: "连接中", logs: Array.isArray(existingLogs) ? existingLogs.slice(0, LOG_LIMIT) : [], settings: settings || defaultSettings, instance: null, afkTimer: null, oreTimer: null, oreTarget: null, oreTargetAt: 0, isRepairing: false, isReconnecting: false, lastRestartTick, isMoving: false, playerCount: 0, lastChatTick: 0, paused: !!(settings && settings.paused) };
     activeBots.set(id, botMeta);
 
     const pushLog = (msg, colorClass = '') => {
