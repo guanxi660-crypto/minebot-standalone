@@ -48,14 +48,20 @@
 docker run -d \
   --name minebot \
   --restart unless-stopped \
+  --init \
+  --memory 4g --memory-swap 4g \
   -p 4681:4681 \
   -e ADMIN_USER=admin \
   -e ADMIN_PASSWORD=请修改我 \
+  -e MEMORY_MAX_PERCENT=80 \
   ghcr.io/guanxi660-crypto/minebot-standalone:dev
 ```
 
 > 容器内固定监听 4681，用 `-p` 映射任意外部端口。
 > `bots_config.json` 在工作目录，持久化请挂卷（`-v minebot-data:/app`）。
+>
+> **务必设内存上限**（`--memory`）：不设时容器无 cgroup 限额，内存自愈阈值按宿主机总内存计算可能永不触发。
+> 镜像已内置 tini（PID 1 回收僵尸），`--init` 可不加；低配 VPS 可用 `ORE_SCAN_INTERVAL=5000` 调大挖矿扫描间隔降低 CPU。
 
 ### 方式二：一键安装脚本（裸机 VPS + pm2）
 

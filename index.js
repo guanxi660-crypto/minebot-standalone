@@ -16,6 +16,7 @@ const fsSync = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const { memoryPercent, nextBackoff } = require('./mem-core');
 
 // --- [ 轻量 .env 加载器 (无第三方依赖) ] ---
 // 读取同目录 .env 文件注入 process.env, 已存在的环境变量优先(不覆盖)
@@ -147,7 +148,8 @@ const mcDataCache = new LRUCache(10);
 const LOG_LIMIT = 30;              // 每个机器人保留的日志条数
 const LOG_TRIM_AT_MEMORY_HIGH = 15; // 内存紧张时裁剪到的条数
 const MEMORY_WATCH_INTERVAL = 30 * 1000; // 内存巡检间隔 (ms)
-const RECONNECT_DELAY = 10 * 1000; // 断线重连延迟 (ms)
+const RECONNECT_BACKOFF_INIT = 1000; // 连接失败退避起始值 (ms), 指数翻倍至上限
+const MAX_RECONNECT_BACKOFF = 60 * 1000; // 连接失败指数退避上限 (ms)
 const BOT_ACTION_INTERVAL = 8 * 1000; // 机器人行为 tick (巡逻/喊话/AI视角)
 const CONNECT_TIMEOUT = 20 * 1000; // 服务器连接超时 (ms)
 const PATROL_RANDOM_THRESHOLD = 0.7; // 巡逻触发随机阈值
@@ -158,7 +160,8 @@ const ORE_BLOCKS = [           // 目标矿脉 (按价值从低到高, 优先挖
     'redstone_ore', 'deepslate_redstone_ore', 'lapis_ore', 'deepslate_lapis_ore',
     'diamond_ore', 'deepslate_diamond_ore', 'emerald_ore', 'deepslate_emerald_ore'
 ];
-const ORE_SCAN_INTERVAL = 3 * 1000;   // 扫描间隔 (ms)
+// 扫描间隔 (ms), 低配 VPS 可用 ORE_SCAN_INTERVAL 调大降低 CPU
+const ORE_SCAN_INTERVAL = Math.max(1000, parseInt(process.env.ORE_SCAN_INTERVAL, 10) || 3000);
 const ORE_SCAN_RADIUS = 4;            // 扫描半径 (方块), 太小够不到矿, 太大路径finding开销高
 const ORE_MAX_TARGET_DISTANCE = 24;   // 单个矿脉的最远 pursue 距离
 const ORE_STUCK_TIMEOUT = 15 * 1000;  // 单个矿脉挖掘超时, 超时放弃换下一个
@@ -250,6 +253,7 @@ app.use('/api', (req, res, next) => {
 
 // --- [ 内存监控 - 支持 cgroup v1/v2 ] ---
 let cachedMemoryLimit = null;
+let memoryLimitIsFallback = false;  // true = 未设上限, 回退到宿主机总内存 (自愈阈值可能永不触发)
 
 async function getMemoryLimit() {
     if (cachedMemoryLimit !== null) return cachedMemoryLimit;
@@ -282,7 +286,8 @@ async function getMemoryLimit() {
         }
     } catch (e) {}
 
-    // 4. 默认系统内存
+    // 4. 默认系统内存 (无上限容器会走到这里, 自愈阈值按宿主机算可能永不触发)
+    memoryLimitIsFallback = true;
     cachedMemoryLimit = os.totalmem();
     return cachedMemoryLimit;
 }
@@ -308,10 +313,14 @@ function getCpuPercent() {
 
 function getMemoryStatus() {
     const usage = process.memoryUsage();
-    const used = usage.rss;
+    const used = usage.rss;  // rss 已含堆外(external/arrayBuffers), 是本次故障的主要增长源
     const total = cachedMemoryLimit || os.totalmem();
-    const percent = ((used / total) * 100).toFixed(1);
-    // heapUsed 才是"真正被 JS 对象占用的内存"; rss 高但 heapUsed 平稳 => V8 缓存未归还 OS, 非泄漏
+
+    // 双重判定: 相对比例(cgroup 限额) 与 绝对量(兜底)取较大者。
+    // 无 --memory 时 limit 回退到宿主机总内存, RSS 6GiB 可能只算到 79% 卡在高水位线下;
+    // 绝对量以 2 GiB 折算 80% 为基线, 保证无上限容器也能触发三级自愈。
+    const percent = memoryPercent(used, total, memoryLimitIsFallback).toFixed(1);
+
     const heapUsed = (usage.heapUsed / 1024 / 1024).toFixed(1);
     const heapTotal = (usage.heapTotal / 1024 / 1024).toFixed(1);
     const heapPercent = ((usage.heapUsed / usage.heapTotal) * 100).toFixed(1);
@@ -704,6 +713,7 @@ async function createSmartBot(id, host, port, username, existingLogs = [], setti
 
         bot.once('spawn', () => {
             botMeta.status = "在线";
+            reconnectBackoffs.delete(id); // 连接成功, 退避清零
             botMeta.centerPos = bot.entity.position.clone();
             botMeta.playerCount = Object.keys(bot.players).length || 0;
             pushLog(`✅ 成功进入服务器`, 'text-emerald-400 font-bold');
@@ -760,18 +770,25 @@ function destroyBotInstance(botMeta) {
     } catch (e) { /* ignore */ }
 }
 
+// 每个 bot 的连接失败退避计数 (ms)。botMeta 每次重连都会重建, 退避不能挂在它上面,
+// 否则永远从初始值开始、形不成退避; 用独立 Map 按 id 持久化, 连接成功后清除。
+const reconnectBackoffs = new Map();
+
 function attemptRepair(id, botMeta, reason) {
     if (!activeBots.has(id) || botMeta.isRepairing) return;
-    // 手动重连进行中时不插队: end() 会触发本函数, 不挡住就会排一个 10 秒延迟重连,
+    // 手动重连进行中时不插队: end() 会触发本函数, 不挡住就会排一个延迟重连,
     // 与手动重连的 1 秒重建撞车 —— 手点一次实际重连两次
     if (botMeta.isReconnecting) return;
     botMeta.isRepairing = true; botMeta.status = "重连中";
     destroyBotInstance(botMeta);
+    // 指数退避: 失败一次翻倍, 封顶 60s, 打散 ECONNRESET 重连风暴
+    const bk = nextBackoff(reconnectBackoffs.get(id), RECONNECT_BACKOFF_INIT, MAX_RECONNECT_BACKOFF);
+    reconnectBackoffs.set(id, bk.next);
     setTimeout(() => {
         if (!activeBots.has(id)) return;
         botMeta.isRepairing = false;
         createSmartBot(id, botMeta.targetHost, botMeta.targetPort, botMeta.username, botMeta.logs, botMeta.settings);
-    }, RECONNECT_DELAY);
+    }, bk.delay);
 }
 
 // --- [ API 验证和错误处理 ] ---
@@ -947,6 +964,7 @@ app.post("/api/bots/:id/reconnect", apiErrorHandler(async (req, res) => {
     destroyBotInstance(bot);
 
     bot.status = "重连中";
+    reconnectBackoffs.delete(req.params.id); // 手动重连视为新起点, 退避清零
     bot.pushLog(`🔁 手动重连: 正在重新连接...`, 'text-blue-400 font-bold');
     broadcastBotUpdate(req.params.id, bot);
 
@@ -1212,6 +1230,10 @@ const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`=========================================`);
     console.log(`mineplayer-bot-node 已启动 (优雅关闭版)`);
     console.log(`端口: ${PORT} | 内存管理已激活`);
+    if (memoryLimitIsFallback) {
+        console.warn(`⚠️ 未检测到容器内存上限, 内存自愈阈值按宿主机总内存计算, 已启用 2GiB 绝对量兜底.`);
+        console.warn(`   建议 docker run 加 --memory 4g 或设置 SERVER_MEMORY 环境变量(单位 MB).`);
+    }
     console.log(`=========================================`);
     if (fsSync.existsSync(CONFIG_FILE)) {
         try {
@@ -1306,9 +1328,17 @@ wss.on('connection', (ws) => {
 // 保存全局 server 引用用于优雅关闭
 global.server = server;
 
+// 优雅关闭硬超时: SIGTERM 后 10s 内没退出就强制 kill, 防止异常状态下卡在 I 态停不掉杀不死
+function installShutdownTimer() {
+    setTimeout(() => {
+        console.error('⚠️ 优雅关闭超时 (10s), 强制退出');
+        process.exit(1);
+    }, 10000).unref();
+}
+
 // 处理进程信号
-process.on('SIGTERM', () => gracefulShutdown('收到 SIGTERM 信号'));
-process.on('SIGINT', () => gracefulShutdown('收到 SIGINT 信号'));
+process.on('SIGTERM', () => { installShutdownTimer(); gracefulShutdown('收到 SIGTERM 信号'); });
+process.on('SIGINT', () => { installShutdownTimer(); gracefulShutdown('收到 SIGINT 信号'); });
 
 // 改进的异常处理
 process.on('uncaughtException', (err) => {
@@ -1318,9 +1348,9 @@ process.on('uncaughtException', (err) => {
         console.error(`⚠️ 异常 + 内存 ${st.percent}%, 触发优雅关闭(面板自动重启)`);
         gracefulShutdown('异常触发 + 内存告急');
     } else {
-        // 内存正常时不必自杀: 清缓存 + 打印堆信息, 由内存巡检兜底
+        // 未达硬阈值不必自杀: 清缓存 + 打印进程实际占用(RSS 含堆外), 由内存巡检兜底
         mcDataCache.clear();
-        console.error(`ℹ️ 内存正常 (堆 ${st.heapUsed}/${st.heapTotal} MB), 已清缓存继续运行`);
+        console.error(`ℹ️ 异常但内存未达关闭阈值 (进程 RSS ${st.used} MB / ${st.percent}%, 堆 ${st.heapUsed}/${st.heapTotal} MB), 已清缓存继续运行`);
     }
 });
 
